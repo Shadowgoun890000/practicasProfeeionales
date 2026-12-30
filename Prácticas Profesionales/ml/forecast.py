@@ -211,13 +211,13 @@ def make_future_dataframe(
 
 
 def build_model_matrix(df: pd.DataFrame) -> pd.DataFrame:
+    missing = [c for c in MODEL_FEATURES if c not in df.columns]
+    if missing:
+        raise ValueError(
+            "Faltan variables requeridas por el modelo: " + ", ".join(missing)
+        )
 
-    available = [
-        c for c in MODEL_FEATURES
-        if c in df.columns
-    ]
-
-    return df[available].copy()
+    return df.loc[:, MODEL_FEATURES].copy()
 
 
 def forecast_with_model(
@@ -244,14 +244,27 @@ def forecast_with_model(
     if x_future.empty:
         return pd.DataFrame()
 
-    # Evitar que una pequeña ausencia dentro del
-    # perfil histórico impida generar la predicción
+    # Completar huecos numéricos sin permitir variables ausentes.
     x_future = (
         x_future
+        .apply(pd.to_numeric, errors="coerce")
         .interpolate(limit_direction="both")
         .ffill()
         .bfill()
     )
+
+    if x_future.isna().any().any():
+        missing_values = x_future.columns[x_future.isna().any()].tolist()
+        raise ValueError(
+            "No fue posible completar variables futuras del modelo: "
+            + ", ".join(missing_values)
+        )
+
+    if hasattr(model, "n_features_in_") and model.n_features_in_ != len(MODEL_FEATURES):
+        raise ValueError(
+            f"El modelo espera {model.n_features_in_} variables, "
+            f"pero el esquema define {len(MODEL_FEATURES)}."
+        )
 
     y_pred = model.predict(
         x_future
