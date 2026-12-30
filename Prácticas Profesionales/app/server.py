@@ -49,6 +49,9 @@ def create_server(df, model=None, model_name="Random Forest"):
         energia_actual = reactive.Value(df_energia_base.copy())
         clima_actual = reactive.Value(df_clima_base.copy())
         prediccion_actual = reactive.Value(pd.DataFrame())
+        prediction_status = reactive.Value(
+            "Predicción pendiente. Presiona 'Generar predicción'."
+        )
 
         # =========================
         # Lectura segura del artefacto
@@ -179,15 +182,29 @@ def create_server(df, model=None, model_name="Random Forest"):
         def generar_prediccion():
             dias = input.dias_prediccion() or DEFAULT_PREDICTION_DAYS
 
-            # Intentar usar el modelo real
+            # Intentar usar el modelo real y conservar el motivo del respaldo.
             pred_df = pd.DataFrame()
             if rf_model is not None:
                 try:
                     pred_df = forecast_with_model(rf_model, df, dias)
-                except Exception:
-                    pred_df = pd.DataFrame()
+                    if not pred_df.empty:
+                        prediction_status.set(
+                            "Predicción generada con Random Forest. Las variables "
+                            "meteorológicas futuras se aproximan con perfiles históricos; "
+                            "no son pronósticos meteorológicos."
+                        )
+                except Exception as exc:
+                    prediction_status.set(
+                        "Falló la inferencia de Random Forest; se muestra una "
+                        "estimación provisional basada en el patrón histórico. "
+                        f"Detalle: {type(exc).__name__}: {exc}"
+                    )
+            else:
+                prediction_status.set(
+                    "No se cargó Random Forest; se muestra una estimación "
+                    "provisional basada en el patrón histórico."
+                )
 
-            # Respaldo si no hay modelo o falla
             if pred_df.empty:
                 pred_df = generar_prediccion_provisional(dias)
 
@@ -596,7 +613,12 @@ def create_server(df, model=None, model_name="Random Forest"):
         @output
         @render.text
         def txt_modelo_activo():
-            return model_name if rf_model is not None else f"{model_name} (modo provisional)"
+            status = prediction_status()
+            return (
+                model_name
+                if status.startswith("Predicción generada con Random Forest")
+                else f"{model_name} (modo provisional)"
+            )
 
         @output
         @render.text
@@ -635,14 +657,13 @@ def create_server(df, model=None, model_name="Random Forest"):
         @render.text
         def txt_estado_modelo():
 
+            status = prediction_status()
             if rf_model is None:
-                return (
-                    "No se encontró el modelo serializado.\n"
-                    "Se está usando una estimación provisional basada en patrón histórico reciente."
-                )
+                return status
 
             msg = [
                 "Modelo Random Forest cargado correctamente.",
+                status,
             ]
 
             if prediccion_actual().empty:
