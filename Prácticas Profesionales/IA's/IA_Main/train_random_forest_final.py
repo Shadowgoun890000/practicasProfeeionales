@@ -13,7 +13,7 @@ warnings.filterwarnings("ignore")
 # =========================
 # CONFIGURACIÓN
 # =========================
-BASE_DIR = Path("/home/to-o/practicasProfeeionales/Prácticas Profesionales")
+BASE_DIR = Path(__file__).resolve().parents[2]
 DATA_FILE = BASE_DIR / "JSON" / "Resultado_Homogenizado.xlsx"
 MODEL_DIR = BASE_DIR / "models"
 MODEL_DIR.mkdir(parents=True, exist_ok=True)
