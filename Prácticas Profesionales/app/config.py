@@ -1,6 +1,6 @@
 from pathlib import Path
 
-BASE_DIR = Path("/home/to-o/practicasProfeeionales/Prácticas Profesionales")
+BASE_DIR = Path(__file__).resolve().parents[1]
 DATA_FILE = BASE_DIR / "JSON" / "Resultado_Homogenizado.xlsx"
 MODEL_FILE = BASE_DIR / "models" / "random_forest_60d.joblib"
 
